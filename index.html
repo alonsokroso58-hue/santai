@@ -303,6 +303,32 @@
 
     const vendorDataMap = new Map();
 
+    // Fungsi khusus untuk mengekstrak kode kategori secara akurat dari nomor referensi
+    function detectSiteCode(cleanRef) {
+        // 1. Pecah berdasarkan underscore (_), misal: ["TF", "261013", "ST5", "..."]
+        const parts = cleanRef.split('_');
+        for (const part of parts) {
+            if (siteLinks[part]) {
+                return { code: part, url: siteLinks[part] };
+            }
+            // Cek jika kode menempel di awal segmen (misal: ST512345)
+            const prefix3 = part.substring(0, 3);
+            if (siteLinks[prefix3]) {
+                return { code: prefix3, url: siteLinks[prefix3] };
+            }
+        }
+
+        // 2. Fallback: Cari pola _KODE atau diawali KODE
+        for (const [code, url] of Object.entries(siteLinks)) {
+            const regex = new RegExp(`(^|_)${code}`);
+            if (regex.test(cleanRef)) {
+                return { code, url };
+            }
+        }
+
+        return { code: 'Lainnya', url: '' };
+    }
+
     function parseCSV(text) {
         let lines = text.split("\n");
         let result = [];
@@ -418,15 +444,8 @@
             const cleanInput = refInput.toUpperCase().replace(/[^A-Z0-9_]/g, '');
             const data = vendorDataMap.get(cleanInput) || vendorDataMap.get('TF_' + cleanInput);
 
-            let categoryKey = 'Lainnya';
-            let matchedUrl = '';
-            for (const [code, url] of Object.entries(siteLinks)) {
-                if (cleanInput.includes(code)) {
-                    categoryKey = code;
-                    matchedUrl = url;
-                    break;
-                }
-            }
+            // Gunakan fungsi detectSiteCode yang lebih akurat
+            const { code: categoryKey, url: matchedUrl } = detectSiteCode(cleanInput);
 
             if (!groups[categoryKey]) {
                 groups[categoryKey] = {
